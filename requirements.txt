@@ -1,0 +1,2 @@
+# The model, example and tensor tests require PyTorch.
+torch>=2.1

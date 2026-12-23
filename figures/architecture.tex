@@ -1,0 +1,82 @@
+% Compile with pdfLaTeX. Each plate is a page cropped to its TikZ bounding box.
+\documentclass[10pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb}
+\usepackage[scaled=0.94]{helvet}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc,positioning,decorations.pathreplacing}
+\definecolor{ink}{HTML}{202326}
+\definecolor{blue}{HTML}{185873}
+\definecolor{graytext}{HTML}{51585B}
+\definecolor{rulegray}{HTML}{B4BDBF}
+\definecolor{tint}{HTML}{E7F0F4}
+\definecolor{light}{HTML}{F3F5F5}
+\renewcommand{\familydefault}{\sfdefault}
+\pagestyle{empty}
+\pdfhorigin=0pt
+\pdfvorigin=0pt
+\pdfinfoomitdate=1
+\pdftrailerid{}
+\pdfsuppressptexinfo=15
+\tikzset{
+  every picture/.style={x=1mm,y=1mm,ink,line width=.52pt},
+  every node/.style={inner sep=1pt,outer sep=0pt,align=center},
+  flow/.style={-{Stealth[length=2.1mm,width=1.5mm]},line width=.62pt},
+  signal/.style={flow,blue,line width=.83pt},
+  subtle/.style={font=\small,text=graytext},
+  heading/.style={font=\bfseries,anchor=west},
+  op/.style={draw=ink,fill=white,inner xsep=2mm,minimum height=8mm},
+  junction/.style={circle,draw,inner sep=0pt,minimum size=5.2mm,fill=white}
+}
+\newcommand{\plate}[1]{%
+  \setbox0=\hbox{\begin{tikzpicture}#1\end{tikzpicture}}%
+  \pdfpagewidth=\wd0
+  \pdfpageheight=\dimexpr\ht0+\dp0\relax
+  \shipout\box0
+}
+
+% Two selectors, one convention for the logged transition (s,a,r,s',d).
+\newcommand{\backup}[5]{%
+  \begin{scope}[shift={(72,#1)}]
+    \node[heading] at (0,32) {#2};
+    \node[inner xsep=1mm] (next) at (4,13) {$s'$};
+    \node[op,minimum width=36mm,draw=blue,fill=tint] (choose) at (32,21) {#3};
+    \node[op,minimum width=36mm] (score) at (32,5) {#4};
+    \node[op,inner xsep=1.5mm] (pick) at (65,5) {Gather};
+    \node[right] (out) at (84,5) {$y=r+\gamma q'$};
+    \draw[flow] (next.east) -- (10,13) |- (score.west);
+    \draw[signal] (10,13) |- (choose.west);
+    \fill (10,13) circle (.46mm);
+    \draw[signal] (choose.east) -| (pick.north);
+    \node[anchor=west,text=blue] at (67,21) {#5};
+    \draw[flow] (score) -- (pick);
+    \draw[flow,shorten >=2pt] (pick) -- node[above] {$q'$} (out);
+  \end{scope}%
+}
+
+\begin{document}
+\plate{
+  \path[use as bounding box] (0,0) rectangle (180,88);
+  \draw[rulegray,line width=.38pt] (66,4)--(66,84);
+  \node[heading] at (3,81) {a\quad Action-value network};
+  \node[inner ysep=1mm] (state) at (33,71) {State $s\in\mathbb{R}^{D}$};
+  \foreach \y/\layer in {57/one,42/two}{
+    \node[op,minimum width=42mm,minimum height=8mm] (\layer) at (33,\y)
+      {Linear + ReLU \quad $128$};
+  }
+  \node[op,minimum width=42mm] (three) at (33,27) {Linear\qquad $6$};
+  \draw[flow] (state)--(one);
+  \draw[flow] (one)--(two);
+  \draw[flow] (two)--(three);
+  \draw[flow] (three.south)--(33,16);
+  \foreach \i in {0,...,5}{
+    \draw[fill=light] (9+8*\i,8) rectangle ++(8,8);
+    \node at (13+8*\i,12) {$q_{\i}$};
+  }
+  \node[anchor=north] at (33,7) {$Q(s,\cdot)$};
+  \backup{49}{b\quad Policy learning (CQL)}{Online $Q_{\theta}(s',\cdot)$}
+    {Target $Q_{\bar\theta}(s',\cdot)$}{$a^*=\arg\,\max_a Q_\theta(s',a)$}
+  \backup{6}{c\quad Policy evaluation (FQE)}{Frozen policy $\pi$}
+    {Target $Q_{\bar\phi}(s',\cdot)$}{$a'=\pi(s')$}
+}
+\end{document}
